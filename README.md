@@ -87,42 +87,53 @@ curl -s -X POST http://127.0.0.1:8000/generate-dashboard \
   }' | python3 -m json.tool
 ```
 
+Or use the interactive REPL, which does the server start/stop for you and
+pretty-prints each response — see `scripts/run_agent.sh`:
+
+```bash
+./scripts/run_agent.sh
+```
+
 Things worth knowing before you try it:
 
-- **Every request makes a real, billed Gemini call** (Vertex AI) and a real
-  (free-tier) BigQuery `INFORMATION_SCHEMA` query — there is no "dry run"
-  mode against the live endpoint. `pytest` is the free/instant way to check
-  logic without spending API calls.
+- **Every request makes a real, billed Gemini call** (Vertex AI) and real
+  BigQuery queries — there is no "dry run" mode against the live endpoint.
+  `pytest` is the free/instant way to check logic without spending API calls.
 - You need `gcloud auth application-default login` done locally first (ADC
   tokens expire — rerun it if you get a `RefreshError`/`Reauthentication is
   needed` error), and `.env` must have `DASHBOARD_GCP_PROJECT` set to a
   project where Vertex AI is enabled and you have `roles/aiplatform.user` (or
   equivalent).
-- Against `gcp-evolve-energy.raw_entsoe.v_raw_entsoe_joined` specifically,
-  every request currently returns `"status": "validation_failed"` with
-  `template_required_field_missing` errors — this is expected (see the
-  dataset-specific note below), not a bug. Look at the returned
-  `dashboard_spec` field to judge whether Gemini picked sensible, real fields
-  for your prompt; that's the part that's actually testable right now.
+- Against `gcp-evolve-energy.raw_entsoe.v_raw_entsoe_joined`, requests now
+  return `"status": "success"` with a real, populated `looker_studio_url`
+  (the `energy_overview` template's report has real charts built against this
+  table — see the dataset-specific note below for what's actually in it).
 - Good prompts to try: a straightforward KPI request, then something that
   pushes toward fields that don't exist (e.g. "show customer churn") to check
   the model doesn't invent fields instead of using the semantic model's real
   vocabulary.
 - Swap `project_id`/`dataset_id`/`table_id` in the request to
-  `my-project`/`sales`/`transactions` to exercise the (fully working, no
-  missing-template gap) sales example end to end instead.
+  `my-project`/`sales`/`transactions` to exercise the sales example instead
+  (its Looker Studio report is still an empty placeholder, so expect
+  `validation_failed` there — see the `templates.yaml` note below).
 
 ## Configuration you must adapt before real use
 
-- **`config/templates.yaml`** — `executive_sales` is registered against the
-  Looker Studio report you already created:
-  `https://datastudio.google.com/reporting/b9beea92-3fdc-45e9-98a8-d29b9c42f3bc/page/TlJ0C/edit`.
-  `required_fields` and `supported_chart_types` are a best guess based on
-  `working-plan.md` section 14's build instructions — verify them against what
-  the report actually contains.
+- **`config/templates.yaml`**:
+  - `energy_overview` — registered against the Looker Studio report the user
+    built by hand:
+    `https://lookerstudio.google.com/reporting/b9beea92-3fdc-45e9-98a8-d29b9c42f3bc/page/TlJ0C/edit`.
+    Its charts are actually built against `v_raw_entsoe_joined`'s columns, and
+    a real end-to-end run (real Gemini call + real BigQuery + this template)
+    has produced a working, populated dashboard — see "Status" above.
+  - `executive_sales` was an earlier, mistaken guess (assumed this same report
+    was sales-oriented before the user clarified it's for the energy dataset)
+    and has been removed. There is currently no template registered for the
+    `my-project.sales.transactions` example — its Looker Studio report (if you
+    create one) still needs its own `required_fields` entry.
 - **Semantic models live in `config/semantic_models/<project_id>.<dataset_id>.<table_id>.yaml`**
   (one file per physical table, not per dataset — a dataset can hold many
-  unrelated tables, as `raw_entsoe` below demonstrates).
+  unrelated tables, as `raw_entsoe`'s 19 tables demonstrate).
   - `my-project.sales.transactions.yaml` — placeholder example from
     `working-plan.md` section 8. Replace with your real project/dataset/table.
   - `gcp-evolve-energy.raw_entsoe.v_raw_entsoe_joined.yaml` — real semantic
@@ -133,26 +144,63 @@ Things worth knowing before you try it:
     reported numbers.
 - **`.env` → `DASHBOARD_ALLOWED_BIGQUERY_REFS`** — must list every
   `project.dataset` (or `project.dataset.table`) the agent is allowed to
-  inspect (`working-plan.md` section 24). Nothing outside this list is
-  reachable, even via a crafted request. Currently set to
-  `["gcp-evolve-energy.raw_entsoe"]` in the local (gitignored) `.env`.
+  inspect or query (`working-plan.md` section 24) — this same allowlist also
+  gates the ad-hoc `run_sql_query` tool used by the conversational agent
+  below. Nothing outside this list is reachable, even via a crafted request.
+  Currently set to `["gcp-evolve-energy.raw_entsoe"]` in the local
+  (gitignored) `.env`.
 
-### gcp-evolve-energy.raw_entsoe — configured, but not yet dashboard-ready
+## Conversational agent (ADK)
 
-The dataset and semantic model are wired up and verified end-to-end against
-the real BigQuery schema (see `tests/test_compiler.py`-style pipeline run:
-schema inspection and semantic model loading both succeed against the live
-table). What's still missing is the same manual step `working-plan.md`
-section 14 required for `executive_sales`: **no Looker Studio report has been
-created for this data yet**, so `config/templates.yaml` has no entry whose
-`required_fields` match this semantic model's field names (`day_ahead_price`,
-`load_actual`, `generation_solar`, etc. — not `revenue`/`margin`/`store`). A
-request against this dataset currently returns `status: "validation_failed"`
-with `template_required_field_missing` errors, by design (fail-safe, not a
-bug). To make it generate real links: build one Looker Studio report against
-`v_raw_entsoe_joined` (or a curated subset of its columns), give me the report
-URL the way you did for `executive_sales`, and I'll register a matching
-template entry.
+`scripts/run_agent.sh` and `POST /generate-dashboard` are both one-shot: one
+natural-language prompt in, one dashboard out. For open-ended exploration —
+"run different analyses on BigQuery, then tell it to chart what I found" —
+there's a separate conversational agent built on ADK, `adk_agents/data_analyst/`,
+exposing `app.agents.dashboard_agent.build_data_analyst_agent()` as `root_agent`.
+
+It has six tools: `get_bigquery_schema`, `get_semantic_model`,
+`list_dashboard_templates`, `get_template` (read-only metadata), plus:
+
+- **`run_sql_query`** (`app/tools/query.py`) — read-only, ad-hoc SQL against
+  any allowlisted table. Every query is dry-run first (free) and checked
+  against three gates before it's ever actually executed: must be a `SELECT`
+  (checked via BigQuery's own `statement_type`, not string matching), every
+  referenced table must be allowlisted (via BigQuery's own `referenced_tables`
+  — note that querying a *view* reports its underlying base tables, not the
+  view itself), and estimated cost must be under
+  `DASHBOARD_MAX_QUERY_BYTES_BILLED` (default 1 GiB). Results are capped at
+  `DASHBOARD_MAX_QUERY_RESULT_ROWS` (default 1000) rows.
+- **`generate_dashboard`** — calls the *same* `DashboardCompiler` used by
+  `POST /generate-dashboard`. No separate dashboard-generation logic exists;
+  this is a second entry point into the one already built and tested.
+
+Run it:
+
+```bash
+adk web adk_agents     # browser chat UI at http://127.0.0.1:8000
+# or
+adk run adk_agents/data_analyst   # terminal chat
+```
+
+Two things this needs that `scripts/run_agent.sh` doesn't:
+
+- **A second set of env vars in `.env`**: `adk`'s own model wrapper reads the
+  *standard* Google SDK env var names directly (`GOOGLE_GENAI_USE_VERTEXAI`,
+  `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`) — it does not know about our
+  `DASHBOARD_*`-prefixed settings, which only our own app code reads. Both are
+  already set in `.env` (see the comment there); without the standard names
+  `adk web`/`adk run` fails with `"No API key was provided"` even though the
+  FastAPI app works fine.
+- **Patience** — a single ad-hoc question can take 5-7 sequential Gemini calls
+  (explore schema → try a query → notice it returned nothing → adjust → query
+  again → answer), each a few seconds, so a real answer can take over a
+  minute. This was observed live, not a hypothetical: asking "what was the
+  average day-ahead price over the last 7 days" led the agent to notice
+  `CURRENT_DATE()` was ahead of the data's actual max date, correct itself to
+  use the last 7 *available* days, and answer with real numbers plus a daily
+  breakdown — then, on a follow-up "put this into a dashboard", it called
+  `generate_dashboard` and returned a working Looker Studio link in the same
+  conversation.
 
 ## Decisions and deviations from `working-plan.md` worth knowing about
 
@@ -161,12 +209,13 @@ template entry.
   Google's Linking API docs). This implementation uses the current domain.
 - **ADK usage**: `working-plan.md` section 18 says one Gemini planner with
   deterministic tools is sufficient for the MVP, and reserves full two-agent
-  ADK orchestration for a "mature implementation". The API therefore calls
-  `DashboardPlanner`/`DashboardCompiler` directly. `app/agents/dashboard_agent.py`
-  wraps the same tool functions as ADK `FunctionTool`s on an `LlmAgent` (confirmed
-  to construct correctly against `google-adk` 2.2.0) as a starting point for that
-  later phase, but it is not wired into the API and its Runner/session flow has
-  not been exercised end-to-end.
+  ADK orchestration for a "mature implementation". `POST /generate-dashboard`
+  still calls `DashboardPlanner`/`DashboardCompiler` directly, unchanged. ADK
+  is used separately for the conversational agent (`adk_agents/data_analyst/`,
+  see "Conversational agent (ADK)" above) — that path *has* been exercised
+  end to end live, including a real `adk web` session, real Vertex AI calls,
+  real `run_sql_query` executions, and a real `generate_dashboard` hand-off
+  producing a working Looker Studio link.
 - **Audit store**: `working-plan.md` recommends Firestore or BigQuery for the
   run registry. The MVP ships a `LocalJsonlAuditStore` behind an `AuditStore`
   protocol (`app/services/audit.py`) so the pipeline is testable without
@@ -178,11 +227,14 @@ template entry.
   needed somewhere to declare that. The validator and the prompt builder both
   respect it — sensitive fields are never sent to Gemini and are rejected if
   referenced.
-- **Generated SQL / views (`working-plan.md` section 17)**: not implemented.
-  Only `TABLE`-type BigQuery data sources are supported. Adding
-  `CUSTOM_QUERY` support means building the SQL policy validator and cost
-  limits section 17 explicitly requires first — treat that as a separate,
-  security-reviewed phase.
+- **Generated SQL (`working-plan.md` section 17)**: implemented, but scoped
+  narrowly. `run_sql_query` (`app/tools/query.py`) gives the *conversational*
+  agent read-only, dry-run-checked, cost-capped, allowlist-checked SQL for
+  ad-hoc exploration — section 17's exact requirement ("Never allow arbitrary
+  model-generated SQL to execute against production without a SQL
+  policy/validator, cost limits and IAM restrictions"). It is not used by
+  `POST /generate-dashboard`, and generated dashboards still only support
+  `TABLE`-type BigQuery data sources (no `CUSTOM_QUERY` datasource).
 
 ## Before production
 
