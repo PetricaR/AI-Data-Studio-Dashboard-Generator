@@ -1,0 +1,40 @@
+# Template registry (working-plan.md section 15).
+#
+# "energy_overview" is registered against the report the user created manually
+# in Looker Studio (working-plan.md section 14, step 0 of the MVP plan):
+# https://datastudio.google.com/reporting/b9beea92-3fdc-45e9-98a8-d29b9c42f3bc/page/TlJ0C/edit
+#
+# This report_id was initially registered here as "executive_sales" (a wrong
+# assumption on my part before the user clarified it's actually meant for the
+# gcp-evolve-energy.raw_entsoe energy dataset, not a sales dataset) — renamed
+# accordingly. required_fields below is an UNVERIFIED best guess: the fields
+# real Gemini calls already proposed as sensible headline KPIs for this
+# dataset (see chat history), not a confirmed list of what's actually bound
+# in the report's charts. Two things must be checked against the live report
+# before trusting this in production:
+#   1. required_fields / supported_chart_types match what the report's
+#      scorecards/time series/bar chart/table actually contain.
+#   2. The report's data source was originally connected using columns that
+#      exist in v_raw_entsoe_joined (or a source with matching field names/
+#      IDs). The Linking API swaps *which* BigQuery table a report points to,
+#      but each chart still binds to fields by name/ID — if the report was
+#      built against differently-named columns (e.g. a generic/sales-shaped
+#      source), charts will show "missing field" after the swap even though
+#      URL generation and our validator both succeed.
+energy_overview:
+  report_id: "b9beea92-3fdc-45e9-98a8-d29b9c42f3bc"
+  default_page_id: "TlJ0C"
+  description: "Executive energy dashboard: ENTSO-E day-ahead price, load, and generation-by-fuel KPIs and trends for the Romanian bidding zone."
+  dashboard_type: executive
+  required_fields:
+    - date
+    - day_ahead_price
+    - load_actual
+    - generation_solar
+    - generation_wind_onshore
+  supported_chart_types:
+    - scorecard
+    - time_series
+    - bar_chart
+    - table
+  max_components_per_page: 8

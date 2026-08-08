@@ -1,0 +1,37 @@
+# Example semantic model (working-plan.md section 8) for project "my-project",
+# dataset "sales", table "transactions". Replace with your real project/dataset
+# and physical field names — filename must be "<project_id>.<dataset_id>.yaml".
+project_id: my-project
+dataset_id: sales
+table_id: transactions
+
+dimensions:
+  date:
+    field: transaction_date
+    type: DATE
+    role: time_dimension
+  store:
+    field: store_name
+    type: STRING
+    role: location_dimension
+  category:
+    field: category_name
+    type: STRING
+    role: product_dimension
+  customer_email:
+    field: customer_email
+    type: STRING
+    role: categorical_dimension
+    sensitive: true
+
+metrics:
+  revenue:
+    field: sales_amount
+    type: NUMERIC
+    aggregation: SUM
+    business_name: Revenue
+  margin:
+    field: gross_margin
+    type: NUMERIC
+    aggregation: SUM
+    business_name: Gross Margin

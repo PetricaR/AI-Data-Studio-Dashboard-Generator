@@ -1,0 +1,11 @@
+fastapi[standard]==0.135.1
+pydantic==2.12.5
+pydantic-settings==2.14.1
+google-genai==2.7.0
+google-cloud-bigquery==3.40.1
+google-adk>=1.0.0
+PyYAML==6.0.2
+
+# dev/test only
+pytest==8.3.4
+httpx==0.28.1

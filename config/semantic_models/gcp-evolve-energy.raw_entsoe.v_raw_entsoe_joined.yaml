@@ -1,0 +1,387 @@
+# Semantic model for gcp-evolve-energy.raw_entsoe.v_raw_entsoe_joined
+# (working-plan.md section 8).
+#
+# Generated from a live INFORMATION_SCHEMA.COLUMNS inspection of the real view
+# on 2026-08-09 — every "field:" value below is a verified physical column,
+# not invented. This is ENTSO-E data scoped to the Romanian bidding zone
+# (cross-border columns are all *_to_ro / ro_to_* against BG/HU/MD/RS/UA).
+#
+# ASSUMPTIONS made when writing business_name/aggregation (verify with the
+# data owner before relying on these for real reporting):
+#   - aggregation: AVG for every metric. All of them are instantaneous
+#     per-interval readings (MW power or EUR/MWh price), not additive
+#     quantities, so SUM across a date range would not be meaningful.
+#     If you actually need total energy (MWh) over a period, that requires
+#     interval-duration-aware logic this MVP does not implement.
+#   - units: MW for power/flow/capacity columns, EUR/MWh for price columns,
+#     per standard ENTSO-E Transparency Platform convention — not confirmed
+#     against this project's actual ingestion pipeline.
+#
+# "interval" (INT64) is the intraday settlement-period index, modeled here as
+# a categorical dimension (e.g. for "average price by interval of day").
+project_id: gcp-evolve-energy
+dataset_id: raw_entsoe
+table_id: v_raw_entsoe_joined
+
+dimensions:
+  date:
+    field: date
+    type: DATE
+    role: time_dimension
+  interval:
+    field: interval
+    type: INTEGER
+    role: categorical_dimension
+
+metrics:
+  # --- Prices ---
+  day_ahead_price:
+    field: dap_day_ahead_prices
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Day-Ahead Price (EUR/MWh)"
+  balancing_energy_price:
+    field: abep_price
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Activated Balancing Energy Price (EUR/MWh)"
+  imbalance_price_long:
+    field: imbp_long
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Imbalance Price - Long (EUR/MWh)"
+  imbalance_price_short:
+    field: imbp_short
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Imbalance Price - Short (EUR/MWh)"
+  reserve_price_down:
+    field: crp_down
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Contracted Reserve Price - Down (EUR/MW)"
+  reserve_price_up:
+    field: crp_up
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Contracted Reserve Price - Up (EUR/MW)"
+
+  # --- Load ---
+  load_actual:
+    field: load_actual_load
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Actual Load (MW)"
+  load_forecast:
+    field: loadf_forecasted_load
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Forecasted Load (MW)"
+
+  # --- Generation by fuel type ---
+  generation_biomass:
+    field: gen_biomass
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Biomass Generation (MW)"
+  generation_energy_storage:
+    field: gen_energy_storage
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Energy Storage Generation (MW)"
+  generation_brown_coal_lignite:
+    field: gen_fossil_brown_coal_lignite
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Brown Coal/Lignite Generation (MW)"
+  generation_fossil_gas:
+    field: gen_fossil_gas
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Fossil Gas Generation (MW)"
+  generation_hard_coal:
+    field: gen_fossil_hard_coal
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Hard Coal Generation (MW)"
+  generation_hydro_run_of_river:
+    field: gen_hydro_run_of_river_and_poundage
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Hydro Run-of-River Generation (MW)"
+  generation_hydro_reservoir:
+    field: gen_hydro_water_reservoir
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Hydro Reservoir Generation (MW)"
+  generation_nuclear:
+    field: gen_nuclear
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Nuclear Generation (MW)"
+  generation_solar:
+    field: gen_solar
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Solar Generation (MW)"
+  generation_wind_onshore:
+    field: gen_wind_onshore
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Onshore Wind Generation (MW)"
+  generation_forecast:
+    field: genf_generation_forecast
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Total Generation Forecast (MW)"
+
+  # --- Installed capacity by fuel type ---
+  capacity_biomass:
+    field: cap_biomass
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Biomass Installed Capacity (MW)"
+  capacity_energy_storage:
+    field: cap_energy_storage
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Energy Storage Installed Capacity (MW)"
+  capacity_brown_coal_lignite:
+    field: cap_fossil_brown_coal_lignite
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Brown Coal/Lignite Installed Capacity (MW)"
+  capacity_fossil_gas:
+    field: cap_fossil_gas
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Fossil Gas Installed Capacity (MW)"
+  capacity_hard_coal:
+    field: cap_fossil_hard_coal
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Hard Coal Installed Capacity (MW)"
+  capacity_hydro_run_of_river:
+    field: cap_hydro_run_of_river_and_poundage
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Hydro Run-of-River Installed Capacity (MW)"
+  capacity_hydro_reservoir:
+    field: cap_hydro_water_reservoir
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Hydro Reservoir Installed Capacity (MW)"
+  capacity_nuclear:
+    field: cap_nuclear
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Nuclear Installed Capacity (MW)"
+  capacity_solar:
+    field: cap_solar
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Solar Installed Capacity (MW)"
+  capacity_wind_onshore:
+    field: cap_wind_onshore
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Onshore Wind Installed Capacity (MW)"
+
+  # --- Wind/solar forecasts ---
+  wind_solar_forecast_solar:
+    field: wsf_solar
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Solar Generation Forecast - Day-Ahead (MW)"
+  wind_solar_forecast_wind_onshore:
+    field: wsf_wind_onshore
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Onshore Wind Generation Forecast - Day-Ahead (MW)"
+  wind_solar_intraday_forecast_solar:
+    field: wsid_solar
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Solar Generation Forecast - Intraday (MW)"
+  wind_solar_intraday_forecast_wind_onshore:
+    field: wsid_wind_onshore
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Onshore Wind Generation Forecast - Intraday (MW)"
+
+  # --- Balancing / reserves / imbalance ---
+  reserve_amount_down:
+    field: cra_down
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Contracted Reserve Amount - Down (MW)"
+  reserve_amount_up:
+    field: cra_up
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Contracted Reserve Amount - Up (MW)"
+  imbalance_volume:
+    field: imbv_imbalance_volumes
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Imbalance Volume (MWh)"
+  net_position:
+    field: netpos_net_position
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Net Position (MW)"
+
+  # --- Hydro reservoir level ---
+  hydro_reservoir_level:
+    field: hydro_water_reservoirs_hydro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Hydro Water Reservoir Level"
+
+  # --- Outages ---
+  outage_planned:
+    field: outage_planned_mw
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Planned Outages (MW)"
+  outage_unplanned:
+    field: outage_unplanned_mw
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Unplanned Outages (MW)"
+
+  # --- Cross-border physical flows (actual, real-time) ---
+  cross_border_flow_bg_to_ro:
+    field: cross_real_bg_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Bulgaria to Romania (MW)"
+  cross_border_flow_ro_to_bg:
+    field: cross_real_ro_to_bg
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Romania to Bulgaria (MW)"
+  cross_border_flow_hu_to_ro:
+    field: cross_real_hu_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Hungary to Romania (MW)"
+  cross_border_flow_ro_to_hu:
+    field: cross_real_ro_to_hu
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Romania to Hungary (MW)"
+  cross_border_flow_md_to_ro:
+    field: cross_real_md_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Moldova to Romania (MW)"
+  cross_border_flow_ro_to_md:
+    field: cross_real_ro_to_md
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Romania to Moldova (MW)"
+  cross_border_flow_rs_to_ro:
+    field: cross_real_rs_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Serbia to Romania (MW)"
+  cross_border_flow_ro_to_rs:
+    field: cross_real_ro_to_rs
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Romania to Serbia (MW)"
+  cross_border_flow_ua_to_ro:
+    field: cross_real_ua_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Ukraine to Romania (MW)"
+  cross_border_flow_ro_to_ua:
+    field: cross_real_ro_to_ua
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Physical Flow: Romania to Ukraine (MW)"
+
+  # --- Cross-border scheduled flows (nominated exchange) ---
+  cross_border_scheduled_bg_to_ro:
+    field: cross_sched_bg_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Bulgaria to Romania (MW)"
+  cross_border_scheduled_ro_to_bg:
+    field: cross_sched_ro_to_bg
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Romania to Bulgaria (MW)"
+  cross_border_scheduled_hu_to_ro:
+    field: cross_sched_hu_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Hungary to Romania (MW)"
+  cross_border_scheduled_ro_to_hu:
+    field: cross_sched_ro_to_hu
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Romania to Hungary (MW)"
+  cross_border_scheduled_md_to_ro:
+    field: cross_sched_md_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Moldova to Romania (MW)"
+  cross_border_scheduled_ro_to_md:
+    field: cross_sched_ro_to_md
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Romania to Moldova (MW)"
+  cross_border_scheduled_rs_to_ro:
+    field: cross_sched_rs_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Serbia to Romania (MW)"
+  cross_border_scheduled_ro_to_rs:
+    field: cross_sched_ro_to_rs
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Romania to Serbia (MW)"
+  cross_border_scheduled_ua_to_ro:
+    field: cross_sched_ua_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Ukraine to Romania (MW)"
+  cross_border_scheduled_ro_to_ua:
+    field: cross_sched_ro_to_ua
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Cross-Border Scheduled Flow: Romania to Ukraine (MW)"
+
+  # --- Net Transfer Capacity, day-ahead ---
+  ntc_day_ahead_bg_to_ro:
+    field: ntc_da_bg_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Net Transfer Capacity Day-Ahead: Bulgaria to Romania (MW)"
+  ntc_day_ahead_ro_to_bg:
+    field: ntc_da_ro_to_bg
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Net Transfer Capacity Day-Ahead: Romania to Bulgaria (MW)"
+  ntc_day_ahead_md_to_ro:
+    field: ntc_da_md_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Net Transfer Capacity Day-Ahead: Moldova to Romania (MW)"
+  ntc_day_ahead_ro_to_md:
+    field: ntc_da_ro_to_md
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Net Transfer Capacity Day-Ahead: Romania to Moldova (MW)"
+  ntc_day_ahead_rs_to_ro:
+    field: ntc_da_rs_to_ro
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Net Transfer Capacity Day-Ahead: Serbia to Romania (MW)"
+  ntc_day_ahead_ro_to_rs:
+    field: ntc_da_ro_to_rs
+    type: NUMERIC
+    aggregation: AVG
+    business_name: "Net Transfer Capacity Day-Ahead: Romania to Serbia (MW)"
