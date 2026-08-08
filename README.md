@@ -8,10 +8,14 @@ URL that opens the report wired to a BigQuery source.
 ## Status
 
 All MVP steps from `working-plan.md` section 22 are implemented and covered by
-tests (`pytest`, 16 tests, all passing). Exercised live against a real GCP
+tests (`pytest`, 21 tests, all passing). Exercised live against a real GCP
 project (`gcp-evolve-energy`, real Gemini 3.6 Flash calls, real BigQuery
-schema inspection) — see "Try it yourself" below to run the same checks.
-Not yet deployed to Cloud Run — see "Before production" below.
+queries) — including a full round trip generating a real, populated Looker
+Studio dashboard link — see "Try it yourself" below to run the same checks.
+A conversational data-analyst agent (ad-hoc SQL exploration + "chart this"
+hand-off) is also implemented on top of ADK — see
+"Conversational agent (ADK)" below. Not yet deployed to Cloud Run — see
+"Before production" below.
 
 ## Architecture
 

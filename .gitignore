@@ -6,3 +6,4 @@ venv/
 data/audit_log.jsonl
 .pytest_cache/
 *.egg-info/
+.adk/
