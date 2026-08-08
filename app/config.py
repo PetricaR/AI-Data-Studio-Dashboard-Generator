@@ -30,6 +30,11 @@ class Settings(BaseSettings):
 
     max_components_per_page_default: int = 8
 
+    # Ad-hoc SQL tool safety rails (working-plan.md section 17: cost limits
+    # required before allowing any generated SQL to run).
+    max_query_bytes_billed: int = 1_073_741_824  # 1 GiB
+    max_query_result_rows: int = 1000
+
 
 @lru_cache
 def get_settings() -> Settings:
