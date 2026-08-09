@@ -3,6 +3,7 @@
 MVP implementation of `working-plan.md`: a natural-language request is turned
 into a validated `DashboardSpec`, mapped onto a Looker Studio master template,
 and returned as a [Linking API](https://developers.google.com/looker-studio/integrate/linking-api)
+https://www.mymentions.org/blog/looker-studio-api 
 URL that opens the report wired to a BigQuery source.
 
 ## Status
@@ -142,6 +143,14 @@ Things worth knowing before you try it:
     aggregation/unit assumptions made (AVG for all metrics, MW/EUR-MWh units)
     — confirm these against the actual ingestion pipeline before trusting
     reported numbers.
+  - The other 18 `gcp-evolve-energy.raw_entsoe.<table>.yaml` files — one per
+    raw base table in the dataset (17 interval time series keyed on
+    `date`+`interval`, plus `outages`, which is event-shaped and keyed on
+    `outage_start`/`outage_end` instead). Each was generated the same way,
+    from a live `INFORMATION_SCHEMA.COLUMNS` inspection, so the conversational
+    agent's `run_sql_query`/`get_semantic_model` tools can also target a raw
+    table directly, not just the joined view. Same AVG/units assumptions as
+    above; see each file's header for specifics.
 - **`.env` → `DASHBOARD_ALLOWED_BIGQUERY_REFS`** — must list every
   `project.dataset` (or `project.dataset.table`) the agent is allowed to
   inspect or query (`working-plan.md` section 24) — this same allowlist also
